@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import {
+  makeCanopyCloth,
   makeGlassDirt,
   makePlateTexture,
   makeRubber,
@@ -17,6 +18,7 @@ function std(color, extras = {}) {
     emissive: extras.emissive ?? 0x000000,
     emissiveIntensity: extras.emissiveIntensity ?? 0,
     side: extras.side || THREE.FrontSide,
+    envMapIntensity: extras.envMapIntensity ?? 1,
   });
 }
 
@@ -30,25 +32,27 @@ function paintMat(color, wear = 0.4) {
   return new THREE.MeshPhysicalMaterial({
     color: 0xffffff,
     map: makeWeatheredPaint(color, wear),
-    roughness: 0.36 + wear * 0.16,
-    metalness: 0.2,
-    clearcoat: 0.46,
-    clearcoatRoughness: 0.26 + wear * 0.18,
+    roughness: 0.34 + wear * 0.18,
+    metalness: 0.22,
+    clearcoat: 0.52,
+    clearcoatRoughness: 0.22 + wear * 0.2,
+    envMapIntensity: 1.05,
   });
 }
 
 function glassMat() {
   return new THREE.MeshPhysicalMaterial({
-    color: 0xc5dbe4,
+    color: 0x6d8f9c,
     map: makeGlassDirt(),
     roughness: 0.08,
     metalness: 0.12,
     transparent: true,
-    opacity: 0.58,
+    opacity: 0.72,
     clearcoat: 1,
-    clearcoatRoughness: 0.06,
+    clearcoatRoughness: 0.04,
     side: THREE.DoubleSide,
     depthWrite: false,
+    envMapIntensity: 1.35,
   });
 }
 
@@ -61,7 +65,7 @@ function rubberMat() {
 }
 
 function chromeMat() {
-  return std(0xd8d2c6, { metalness: 0.86, roughness: 0.18 });
+  return std(0xd8d2c6, { metalness: 0.86, roughness: 0.18, envMapIntensity: 1.2 });
 }
 
 function darkMat() {
@@ -79,7 +83,7 @@ function box(w, h, d, mat, x, y, z, rx = 0, ry = 0, rz = 0) {
   return mesh;
 }
 
-function cyl(rt, rb, h, mat, x, y, z, rx = 0, ry = 0, rz = 0, segs = 14) {
+function cyl(rt, rb, h, mat, x, y, z, rx = 0, ry = 0, rz = 0, segs = 16) {
   const mesh = shadow(new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, segs), mat));
   mesh.position.set(x, y, z);
   mesh.rotation.set(rx, ry, rz);
@@ -87,7 +91,7 @@ function cyl(rt, rb, h, mat, x, y, z, rx = 0, ry = 0, rz = 0, segs = 14) {
 }
 
 function sphere(r, mat, x, y, z, sx = 1, sy = 1, sz = 1) {
-  const mesh = shadow(new THREE.Mesh(new THREE.SphereGeometry(r, 18, 14), mat));
+  const mesh = shadow(new THREE.Mesh(new THREE.SphereGeometry(r, 20, 16), mat));
   mesh.position.set(x, y, z);
   mesh.scale.set(sx, sy, sz);
   return mesh;
@@ -105,17 +109,17 @@ function plate(x, y, z, w = 0.4, h = 0.12, faceBack = true) {
 
 function lampBox(kind, x, y, z, w, h, face = 1) {
   const g = new THREE.Group();
-  const housing = box(w + 0.06, h + 0.05, 0.08, darkMat(), 0, 0, 0);
+  const housing = box(w + 0.05, h + 0.04, 0.07, darkMat(), 0, 0, 0);
   const spec = kind === "head"
     ? { color: 0xfff6d4, emissive: 0xffe4a8, i: 0.95 }
     : kind === "amber"
       ? { color: 0xe0a020, emissive: 0xb56d12, i: 0.55 }
       : { color: 0xb51f1f, emissive: 0x7c1212, i: 0.6 };
   const lens = shadow(new THREE.Mesh(
-    new THREE.BoxGeometry(w, h, 0.035),
-    std(spec.color, { roughness: 0.12, metalness: 0.18, emissive: spec.emissive, emissiveIntensity: spec.i })
+    new THREE.BoxGeometry(w, h, 0.03),
+    std(spec.color, { roughness: 0.1, metalness: 0.18, emissive: spec.emissive, emissiveIntensity: spec.i })
   ));
-  lens.position.z = 0.05 * face;
+  lens.position.z = 0.046 * face;
   g.add(housing, lens);
   g.position.set(x, y, z);
   if (face < 0) g.rotation.y = Math.PI;
@@ -124,13 +128,13 @@ function lampBox(kind, x, y, z, w, h, face = 1) {
 
 function roundLamp(x, y, z, r = 0.09) {
   const g = new THREE.Group();
-  g.add(cyl(r + 0.02, r + 0.024, 0.055, chromeMat(), 0, 0, 0, Math.PI / 2, 0, 0, 18));
+  g.add(cyl(r + 0.018, r + 0.022, 0.05, chromeMat(), 0, 0, 0, Math.PI / 2, 0, 0, 18));
   const lens = shadow(new THREE.Mesh(
     new THREE.SphereGeometry(r, 16, 12),
     std(0xfff4c8, { roughness: 0.1, emissive: 0xffe08a, emissiveIntensity: 0.95 })
   ));
   lens.scale.z = 0.38;
-  lens.position.z = 0.038;
+  lens.position.z = 0.036;
   g.add(lens);
   g.position.set(x, y, z);
   return g;
@@ -145,26 +149,19 @@ function mirror(paint, x, y, z, side) {
   return g;
 }
 
-function arch(mat, x, y, z, radius) {
-  const mesh = shadow(new THREE.Mesh(new THREE.TorusGeometry(radius, 0.05, 8, 16, Math.PI), mat));
-  mesh.rotation.y = Math.PI / 2;
-  mesh.position.set(x, y, z);
-  return mesh;
-}
-
 function makeWheel(radius = 0.34, width = 0.22, opts = {}) {
   const g = new THREE.Group();
   const rubber = rubberMat();
   const steel = opts.steel
     ? std(0xb7b1a4, { metalness: 0.74, roughness: 0.3 })
     : std(0xd2cdc2, { metalness: 0.72, roughness: 0.26 });
-  const tire = shadow(new THREE.Mesh(new THREE.TorusGeometry(radius * 0.68, radius * 0.32, 14, 28), rubber));
+  const tire = shadow(new THREE.Mesh(new THREE.TorusGeometry(radius * 0.68, radius * 0.32, 16, 28), rubber));
   tire.rotation.y = Math.PI / 2;
-  const sidewall = shadow(new THREE.Mesh(new THREE.TorusGeometry(radius * 0.62, radius * 0.08, 8, 22), rubber));
+  const sidewall = shadow(new THREE.Mesh(new THREE.TorusGeometry(radius * 0.62, radius * 0.07, 8, 24), rubber));
   sidewall.rotation.y = Math.PI / 2;
-  const rim = shadow(new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.5, radius * 0.5, width * 0.58, 20), steel));
+  const rim = shadow(new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.5, radius * 0.5, width * 0.58, 22), steel));
   rim.rotation.z = Math.PI / 2;
-  const dish = shadow(new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.32, radius * 0.42, width * 0.18, 18), steel));
+  const dish = shadow(new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.3, radius * 0.42, width * 0.18, 18), steel));
   dish.rotation.z = Math.PI / 2;
   dish.position.x = width * 0.2;
   const hub = shadow(new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.12, radius * 0.12, width * 0.82, 12), chromeMat()));
@@ -198,130 +195,183 @@ function addWheels(group, positions, radius, width, opts) {
   group.userData.wheels = wheels;
 }
 
+function well(x, z, radius) {
+  const mesh = shadow(new THREE.Mesh(
+    new THREE.TorusGeometry(radius, 0.055, 8, 16, Math.PI),
+    darkMat()
+  ));
+  mesh.rotation.y = Math.PI / 2;
+  mesh.position.set(x, radius * 0.18, z);
+  return mesh;
+}
+
 function dustBand(width, length, y) {
-  return box(width, 0.06, length, std(0x8d7348, { roughness: 0.96, transparent: true, opacity: 0.34 }), 0, y, 0);
+  return box(width, 0.05, length, std(0x8d7348, { roughness: 0.96, transparent: true, opacity: 0.3 }), 0, y, 0);
 }
 
-function addProfile(shape, profile) {
-  const first = profile[0];
-  shape.moveTo(first.z, first.y);
-  for (let i = 1; i < profile.length; i++) {
-    const p = profile[i];
-    if (p.cx != null) shape.quadraticCurveTo(p.cx, p.cy, p.z, p.y);
-    else shape.lineTo(p.z, p.y);
-  }
-  shape.closePath();
-}
-
-function extrudeSide(profile, width, mat, bevel = 0.04) {
-  const shape = new THREE.Shape();
-  addProfile(shape, profile);
-  const depth = Math.max(0.05, width - bevel * 2);
-  const geo = new THREE.ExtrudeGeometry(shape, {
-    depth,
-    bevelEnabled: true,
-    bevelThickness: bevel,
-    bevelSize: bevel,
-    bevelSegments: 3,
-    curveSegments: 10,
-    steps: 1,
+function roundedRectLoop(halfW, y0, y1, radius, nCorner = 5) {
+  const r = Math.max(0.03, Math.min(radius, halfW - 0.02, (y1 - y0) * 0.48));
+  const pts = [];
+  const corners = [
+    { cx: halfW - r, cy: y0 + r, a0: -Math.PI / 2, a1: 0 },
+    { cx: halfW - r, cy: y1 - r, a0: 0, a1: Math.PI / 2 },
+    { cx: -halfW + r, cy: y1 - r, a0: Math.PI / 2, a1: Math.PI },
+    { cx: -halfW + r, cy: y0 + r, a0: Math.PI, a1: Math.PI * 1.5 },
+  ];
+  corners.forEach((c) => {
+    for (let i = 0; i < nCorner; i++) {
+      const t = i / nCorner;
+      const a = c.a0 + (c.a1 - c.a0) * t;
+      pts.push({ x: c.cx + Math.cos(a) * r, y: c.cy + Math.sin(a) * r });
+    }
   });
-  geo.translate(0, 0, -depth / 2);
-  geo.rotateY(-Math.PI / 2);
+  return pts;
+}
+
+function loft(stations, mat, nCorner = 5) {
+  const loops = stations.map((st) => roundedRectLoop(st.halfW, st.floorY, st.roofY, st.cornerR ?? 0.08, nCorner));
+  const n = loops[0].length;
+  const positions = [];
+  const uvs = [];
+  const indices = [];
+  loops.forEach((loop, si) => {
+    const z = stations[si].z;
+    const v = si / Math.max(1, loops.length - 1);
+    loop.forEach((p, i) => {
+      positions.push(p.x, p.y, z);
+      uvs.push(i / n, v);
+    });
+  });
+  for (let s = 0; s < loops.length - 1; s++) {
+    for (let i = 0; i < n; i++) {
+      const i0 = s * n + i;
+      const i1 = s * n + ((i + 1) % n);
+      const i2 = (s + 1) * n + i;
+      const i3 = (s + 1) * n + ((i + 1) % n);
+      indices.push(i0, i1, i2, i1, i3, i2);
+    }
+  }
+  function cap(stationIndex, flip) {
+    const st = stations[stationIndex];
+    const loop = loops[stationIndex];
+    const base = positions.length / 3;
+    positions.push(0, (st.floorY + st.roofY) / 2, st.z);
+    uvs.push(0.5, 0.5);
+    const start = stationIndex * n;
+    for (let i = 0; i < n; i++) {
+      const a = start + i;
+      const b = start + ((i + 1) % n);
+      if (flip) indices.push(base, a, b);
+      else indices.push(base, b, a);
+    }
+  }
+  cap(0, true);
+  cap(loops.length - 1, false);
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setIndex(indices);
   geo.computeVertexNormals();
   return shadow(new THREE.Mesh(geo, mat));
 }
 
-function cabinVolume(w, h, d, x, y, z) {
-  return box(w, h, d, cabinShade(), x, y, z);
+function glassPane(w, h, x, y, z, rx = 0, ry = 0) {
+  const mesh = shadow(new THREE.Mesh(new THREE.PlaneGeometry(w, h), glassMat()), false);
+  mesh.position.set(x, y, z);
+  mesh.rotation.set(rx, ry, 0);
+  return mesh;
 }
 
 export function makeRaksha(colors = { body: 0xe0b000, canopy: 0x1f7a45 }) {
   const g = new THREE.Group();
   g.name = "raksha";
-  const body = paintMat(colors.body, 0.34);
-  const canopy = std(colors.canopy, { roughness: 0.88 });
+  const body = paintMat(colors.body, 0.36);
+  const canopy = std(0xffffff, {
+    map: makeCanopyCloth(colors.canopy),
+    roughness: 0.9,
+    side: THREE.DoubleSide,
+  });
   const dark = darkMat();
   const chrome = chromeMat();
-  const glass = glassMat();
   const seat = seatMat();
 
-  g.add(box(1.02, 0.08, 1.55, dark, 0, 0.38, -0.08));
-  g.add(extrudeSide([
-    { z: 1.18, y: 0.32 },
-    { z: 1.22, y: 0.52 },
-    { z: 1.04, y: 0.74, cx: 1.2, cy: 0.64 },
-    { z: 0.62, y: 0.9 },
-    { z: 0.48, y: 1.08 },
-    { z: -0.18, y: 1.1 },
-    { z: -0.22, y: 0.7 },
-    { z: -0.96, y: 0.66 },
-    { z: -1.02, y: 0.42, cx: -1.08, cy: 0.58 },
-    { z: -0.9, y: 0.32 },
-  ], 0.96, body, 0.05));
-  g.add(sphere(0.3, body, 0, 0.62, 1.0, 1.5, 0.88, 1.18));
-  g.add(sphere(0.34, body, 0, 0.62, -0.92, 1.42, 0.78, 0.72));
-  g.add(box(0.07, 0.38, 0.68, body, -0.5, 0.76, -0.4));
-  g.add(box(0.07, 0.38, 0.68, body, 0.5, 0.76, -0.4));
-  g.add(box(0.78, 0.22, 0.07, body, 0, 0.58, -1.06));
-  g.add(cabinVolume(0.86, 0.36, 0.7, 0, 0.86, -0.38));
-  g.add(box(0.9, 0.08, 0.44, seat, 0, 0.76, -0.32));
-  g.add(box(0.88, 0.34, 0.07, seat, 0, 0.98, -0.54));
-  g.add(box(0.4, 0.08, 0.3, seat, 0, 0.84, 0.32));
-  g.add(box(0.36, 0.26, 0.07, seat, 0, 1.02, 0.16));
+  g.add(loft([
+    { z: -1.08, halfW: 0.5, floorY: 0.36, roofY: 0.62, cornerR: 0.12 },
+    { z: -0.86, halfW: 0.54, floorY: 0.34, roofY: 0.7, cornerR: 0.14 },
+    { z: -0.22, halfW: 0.52, floorY: 0.34, roofY: 0.64, cornerR: 0.12 },
+    { z: 0.22, halfW: 0.38, floorY: 0.36, roofY: 0.66, cornerR: 0.12 },
+    { z: 0.68, halfW: 0.28, floorY: 0.38, roofY: 0.8, cornerR: 0.14 },
+    { z: 1.02, halfW: 0.2, floorY: 0.42, roofY: 0.88, cornerR: 0.12 },
+    { z: 1.18, halfW: 0.14, floorY: 0.48, roofY: 0.76, cornerR: 0.1 },
+  ], body, 12));
 
-  g.add(box(0.7, 0.4, 0.025, glass, 0, 1.26, 0.62, -0.2));
-  g.add(box(0.74, 0.035, 0.035, chrome, 0, 1.46, 0.58));
-  g.add(box(0.035, 0.38, 0.03, chrome, -0.35, 1.26, 0.61));
-  g.add(box(0.035, 0.38, 0.03, chrome, 0.35, 1.26, 0.61));
+  g.add(sphere(0.24, body, 0, 0.72, 1.0, 1.05, 0.72, 1.12));
+  g.add(sphere(0.28, body, 0, 0.62, -0.98, 1.55, 0.62, 0.7));
+  g.add(box(0.96, 0.05, 1.48, dark, 0, 0.4, -0.06));
+  g.add(box(0.05, 0.22, 0.78, body, -0.52, 0.72, -0.4));
+  g.add(box(0.05, 0.22, 0.78, body, 0.52, 0.72, -0.4));
+  g.add(box(0.92, 0.46, 0.06, body, 0, 0.8, -1.04));
+  g.add(cabinShadeBox());
+  g.add(box(0.84, 0.08, 0.44, seat, 0, 0.74, -0.36));
+  g.add(box(0.82, 0.3, 0.06, seat, 0, 0.94, -0.56));
+  g.add(box(0.34, 0.07, 0.26, seat, 0, 0.8, 0.26));
+  g.add(box(0.3, 0.22, 0.06, seat, 0, 0.96, 0.12));
 
-  g.add(cyl(0.016, 0.02, 0.52, chrome, -0.07, 0.5, 1.12, 0.18));
-  g.add(cyl(0.016, 0.02, 0.52, chrome, 0.07, 0.5, 1.12, 0.18));
-  g.add(cyl(0.026, 0.03, 0.28, chrome, 0, 0.96, 0.92, 0.42));
-  g.add(cyl(0.016, 0.016, 0.62, chrome, 0, 1.12, 0.78, 0, 0, Math.PI / 2));
-  g.add(cyl(0.024, 0.024, 0.12, dark, -0.34, 1.12, 0.78, 0, 0, Math.PI / 2, 8));
-  g.add(cyl(0.024, 0.024, 0.12, dark, 0.34, 1.12, 0.78, 0, 0, Math.PI / 2, 8));
+  g.add(glassPane(0.58, 0.34, 0, 1.2, 0.62, -0.32));
+  g.add(box(0.62, 0.028, 0.028, chrome, 0, 1.38, 0.54));
+  g.add(box(0.028, 0.32, 0.028, chrome, -0.3, 1.2, 0.58));
+  g.add(box(0.028, 0.32, 0.028, chrome, 0.3, 1.2, 0.58));
+
+  g.add(cyl(0.015, 0.018, 0.52, chrome, -0.06, 0.52, 1.1, 0.22));
+  g.add(cyl(0.015, 0.018, 0.52, chrome, 0.06, 0.52, 1.1, 0.22));
+  g.add(cyl(0.022, 0.026, 0.28, chrome, 0, 0.94, 0.84, 0.5));
+  g.add(cyl(0.015, 0.015, 0.56, chrome, 0, 1.1, 0.7, 0, 0, Math.PI / 2));
+  g.add(cyl(0.02, 0.02, 0.12, dark, -0.3, 1.1, 0.7, 0, 0, Math.PI / 2, 8));
+  g.add(cyl(0.02, 0.02, 0.12, dark, 0.3, 1.1, 0.7, 0, 0, Math.PI / 2, 8));
 
   const roof = shadow(new THREE.Mesh(
-    new THREE.SphereGeometry(0.66, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.5),
+    new THREE.SphereGeometry(0.62, 22, 14, 0, Math.PI * 2, 0, Math.PI * 0.52),
     canopy
   ));
-  roof.scale.set(0.92, 0.38, 1.12);
-  roof.position.set(0, 1.46, -0.3);
+  roof.scale.set(0.9, 0.42, 1.18);
+  roof.position.set(0, 1.22, -0.32);
   g.add(roof);
-  g.add(box(1.08, 0.28, 0.03, canopy, 0, 1.4, -0.98));
-  [[-0.48, 0.32], [0.48, 0.32], [-0.48, -0.84], [0.48, -0.84]].forEach(([x, z]) => {
-    g.add(cyl(0.015, 0.015, 0.7, chrome, x, 1.26, z, 0, 0, 0, 8));
+  g.add(box(1.0, 0.36, 0.025, canopy, 0, 1.24, -0.96));
+  [[-0.46, 0.18], [0.46, 0.18], [-0.46, -0.84], [0.46, -0.84]].forEach(([x, z]) => {
+    g.add(cyl(0.013, 0.013, 0.7, chrome, x, 1.16, z, 0, 0, 0, 8));
   });
+  g.add(box(0.9, 0.035, 0.035, chrome, 0, 0.9, -0.4));
+  g.add(box(0.035, 0.035, 0.72, chrome, -0.48, 0.9, -0.4));
+  g.add(box(0.035, 0.035, 0.72, chrome, 0.48, 0.9, -0.4));
 
-  const frontGuard = shadow(new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.034, 8, 16, Math.PI), body));
+  const frontGuard = shadow(new THREE.Mesh(new THREE.TorusGeometry(0.27, 0.028, 8, 16, Math.PI), body));
   frontGuard.rotation.x = Math.PI / 2;
   frontGuard.position.set(0, 0.34, 1.14);
   g.add(frontGuard);
-  [[-0.62, -0.5], [0.62, -0.5]].forEach(([x, z]) => {
-    const guard = shadow(new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.03, 8, 14, Math.PI), body));
+  [[-0.58, -0.5], [0.58, -0.5]].forEach(([x, z]) => {
+    const guard = shadow(new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.026, 8, 14, Math.PI), body));
     guard.rotation.x = Math.PI / 2;
     guard.position.set(x, 0.32, z);
     g.add(guard);
   });
 
-  g.add(roundLamp(0, 0.78, 1.18, 0.1));
-  g.add(lampBox("amber", -0.4, 0.74, 0.96, 0.08, 0.06));
-  g.add(lampBox("amber", 0.4, 0.74, 0.96, 0.08, 0.06));
-  g.add(lampBox("tail", -0.34, 0.62, -1.12, 0.14, 0.08, -1));
-  g.add(lampBox("tail", 0.34, 0.62, -1.12, 0.14, 0.08, -1));
-  g.add(plate(0, 0.46, -1.14, 0.28, 0.1, true));
-  g.add(mirror(body, -0.42, 1.16, 0.7, -1));
-  g.add(mirror(body, 0.42, 1.16, 0.7, 1));
-  g.add(dustBand(1.02, 1.55, 0.32));
-  g.add(box(0.7, 0.04, 0.18, dark, 0, 0.34, -1.08));
+  g.add(roundLamp(0, 0.76, 1.2, 0.1));
+  g.add(lampBox("amber", -0.26, 0.68, 1.04, 0.08, 0.06));
+  g.add(lampBox("amber", 0.26, 0.68, 1.04, 0.08, 0.06));
+  g.add(lampBox("tail", -0.3, 0.56, -1.16, 0.12, 0.08, -1));
+  g.add(lampBox("tail", 0.3, 0.56, -1.16, 0.12, 0.08, -1));
+  g.add(plate(0, 0.42, -1.18, 0.28, 0.1, true));
+  g.add(mirror(body, -0.36, 1.1, 0.62, -1));
+  g.add(mirror(body, 0.36, 1.1, 0.62, 1));
+  g.add(dustBand(0.98, 1.72, 0.32));
+  g.add(box(0.58, 0.035, 0.14, dark, 0, 0.34, -1.12));
 
   const wheels = [];
   const front = makeWheel(0.26, 0.12, { lugs: 4, spokes: 5 });
   front.position.set(0, 0.26, 1.14);
   g.add(front);
   wheels.push(front);
-  [[-0.62, -0.5], [0.62, -0.5]].forEach(([x, z]) => {
+  [[-0.58, -0.5], [0.58, -0.5]].forEach(([x, z]) => {
     const w = makeWheel(0.28, 0.14, { lugs: 4, spokes: 5 });
     w.position.set(x, 0.28, z);
     g.add(w);
@@ -331,208 +381,207 @@ export function makeRaksha(colors = { body: 0xe0b000, canopy: 0x1f7a45 }) {
   return g;
 }
 
+function cabinShadeBox() {
+  return box(0.7, 0.26, 0.54, cabinShade(), 0, 0.82, -0.4);
+}
+
 export function makeSedan(color = 0xf2f0ea) {
   const g = new THREE.Group();
   g.name = "sedan";
   const paint = paintMat(color, 0.22);
-  const glass = glassMat();
   const dark = darkMat();
   const chrome = chromeMat();
 
-  const body = extrudeSide([
-    { z: 2.12, y: 0.3 },
-    { z: 2.16, y: 0.48 },
-    { z: 2.02, y: 0.66, cx: 2.16, cy: 0.58 },
-    { z: 1.18, y: 0.76 },
-    { z: 0.78, y: 0.84 },
-    { z: 0.52, y: 1.18, cx: 0.7, cy: 0.96 },
-    { z: 0.28, y: 1.4, cx: 0.42, cy: 1.34 },
-    { z: -0.82, y: 1.42 },
-    { z: -1.18, y: 1.12, cx: -1.02, cy: 1.36 },
-    { z: -1.42, y: 0.86 },
-    { z: -2.02, y: 0.78 },
-    { z: -2.14, y: 0.5, cx: -2.16, cy: 0.66 },
-    { z: -2.1, y: 0.3 },
-  ], 1.68, paint, 0.045);
+  g.add(loft([
+    { z: -2.16, halfW: 0.7, floorY: 0.28, roofY: 0.5, cornerR: 0.08 },
+    { z: -1.98, halfW: 0.82, floorY: 0.3, roofY: 0.78, cornerR: 0.1 },
+    { z: -1.28, halfW: 0.86, floorY: 0.32, roofY: 0.84, cornerR: 0.11 },
+    { z: 0.42, halfW: 0.86, floorY: 0.32, roofY: 0.82, cornerR: 0.11 },
+    { z: 1.18, halfW: 0.84, floorY: 0.32, roofY: 0.7, cornerR: 0.1 },
+    { z: 1.92, halfW: 0.8, floorY: 0.3, roofY: 0.6, cornerR: 0.09 },
+    { z: 2.14, halfW: 0.68, floorY: 0.28, roofY: 0.48, cornerR: 0.08 },
+  ], paint, 12));
 
-  g.add(body);
-  g.add(cabinVolume(1.36, 0.42, 1.48, 0, 1.08, -0.22));
-  g.add(box(1.22, 0.08, 0.42, seatMat(), -0.28, 0.86, -0.08));
-  g.add(box(1.22, 0.08, 0.42, seatMat(), 0.28, 0.86, -0.08));
-  g.add(box(1.36, 0.36, 0.03, glass, 0, 1.14, 0.7, -0.52));
-  g.add(box(1.3, 0.32, 0.03, glass, 0, 1.14, -1.14, 0.5));
-  g.add(box(0.03, 0.3, 0.62, glass, -0.88, 1.14, 0.16));
-  g.add(box(0.03, 0.3, 0.62, glass, 0.88, 1.14, 0.16));
-  g.add(box(0.03, 0.28, 0.52, glass, -0.88, 1.14, -0.52));
-  g.add(box(0.03, 0.28, 0.52, glass, 0.88, 1.14, -0.52));
-  g.add(box(0.05, 0.42, 0.05, paint, -0.8, 1.12, 0.5));
-  g.add(box(0.05, 0.42, 0.05, paint, 0.8, 1.12, 0.5));
-  g.add(box(0.045, 0.4, 0.045, paint, -0.8, 1.12, -0.16));
-  g.add(box(0.045, 0.4, 0.045, paint, 0.8, 1.12, -0.16));
-  g.add(box(0.045, 0.38, 0.045, paint, -0.8, 1.12, -0.82));
-  g.add(box(0.045, 0.38, 0.045, paint, 0.8, 1.12, -0.82));
-  g.add(box(0.03, 0.028, 0.14, chrome, -0.86, 0.78, 0.18));
-  g.add(box(0.03, 0.028, 0.14, chrome, 0.86, 0.78, 0.18));
-  g.add(box(0.03, 0.028, 0.14, chrome, -0.86, 0.78, -0.42));
-  g.add(box(0.03, 0.028, 0.14, chrome, 0.86, 0.78, -0.42));
+  g.add(loft([
+    { z: -1.28, halfW: 0.7, floorY: 0.82, roofY: 1.12, cornerR: 0.08 },
+    { z: -1.08, halfW: 0.74, floorY: 0.84, roofY: 1.4, cornerR: 0.1 },
+    { z: 0.32, halfW: 0.74, floorY: 0.84, roofY: 1.42, cornerR: 0.1 },
+    { z: 0.58, halfW: 0.72, floorY: 0.84, roofY: 1.26, cornerR: 0.09 },
+    { z: 0.78, halfW: 0.68, floorY: 0.82, roofY: 0.94, cornerR: 0.08 },
+  ], paint, 10));
 
-  g.add(box(0.82, 0.16, 0.06, dark, 0, 0.5, 2.16));
-  for (let i = 0; i < 5; i++) g.add(box(0.72, 0.012, 0.018, chrome, 0, 0.44 + i * 0.028, 2.19));
-  g.add(box(1.74, 0.12, 0.16, chrome, 0, 0.3, 2.16));
-  g.add(box(1.7, 0.12, 0.14, chrome, 0, 0.3, -2.12));
-  [[-0.86, 1.2], [0.86, 1.2], [-0.86, -1.18], [0.86, -1.18]].forEach(([x, z]) => {
-    g.add(arch(paint, x, 0.34, z, 0.38));
+  g.add(box(1.18, 0.28, 1.22, cabinShade(), 0, 1.02, -0.22));
+  g.add(box(1.18, 0.08, 0.4, seatMat(), -0.28, 0.86, -0.08));
+  g.add(box(1.18, 0.08, 0.4, seatMat(), 0.28, 0.86, -0.08));
+
+  g.add(glassPane(1.22, 0.4, 0, 1.16, 0.74, -0.62));
+  g.add(glassPane(1.16, 0.32, 0, 1.18, -1.22, 0.55));
+  g.add(glassPane(0.56, 0.28, -0.78, 1.16, 0.08, 0, Math.PI / 2));
+  g.add(glassPane(0.56, 0.28, 0.78, 1.16, 0.08, 0, -Math.PI / 2));
+  g.add(glassPane(0.48, 0.26, -0.78, 1.16, -0.58, 0, Math.PI / 2));
+  g.add(glassPane(0.48, 0.26, 0.78, 1.16, -0.58, 0, -Math.PI / 2));
+
+  g.add(box(0.05, 0.3, 1.42, paint, -0.86, 0.96, -0.22));
+  g.add(box(0.05, 0.3, 1.42, paint, 0.86, 0.96, -0.22));
+  g.add(box(0.04, 0.38, 0.04, paint, -0.74, 1.12, 0.4));
+  g.add(box(0.04, 0.38, 0.04, paint, 0.74, 1.12, 0.4));
+  g.add(box(0.04, 0.36, 0.04, paint, -0.74, 1.12, -0.22));
+  g.add(box(0.04, 0.36, 0.04, paint, 0.74, 1.12, -0.22));
+  g.add(box(0.03, 0.026, 0.14, chrome, -0.87, 0.78, 0.16));
+  g.add(box(0.03, 0.026, 0.14, chrome, 0.87, 0.78, 0.16));
+  g.add(box(0.03, 0.026, 0.14, chrome, -0.87, 0.78, -0.46));
+  g.add(box(0.03, 0.026, 0.14, chrome, 0.87, 0.78, -0.46));
+
+  g.add(box(0.78, 0.14, 0.06, dark, 0, 0.48, 2.16));
+  for (let i = 0; i < 4; i++) g.add(box(0.68, 0.012, 0.016, chrome, 0, 0.43 + i * 0.028, 2.19));
+  g.add(box(1.62, 0.1, 0.14, chrome, 0, 0.3, 2.16));
+  g.add(box(1.58, 0.1, 0.12, chrome, 0, 0.3, -2.16));
+  [[-0.86, 1.18], [0.86, 1.18], [-0.86, -1.16], [0.86, -1.16]].forEach(([x, z]) => {
+    g.add(well(x, z, 0.36));
   });
-  g.add(lampBox("head", -0.56, 0.56, 2.14, 0.28, 0.13));
-  g.add(lampBox("head", 0.56, 0.56, 2.14, 0.28, 0.13));
-  g.add(lampBox("amber", -0.78, 0.52, 2.08, 0.1, 0.08));
-  g.add(lampBox("amber", 0.78, 0.52, 2.08, 0.1, 0.08));
-  g.add(lampBox("tail", -0.58, 0.56, -2.12, 0.24, 0.11, -1));
-  g.add(lampBox("tail", 0.58, 0.56, -2.12, 0.24, 0.11, -1));
-  g.add(mirror(paint, -0.9, 0.98, 0.42, -1));
-  g.add(mirror(paint, 0.9, 0.98, 0.42, 1));
-  g.add(plate(0, 0.42, -2.18, 0.4, 0.12, true));
-  g.add(plate(0, 0.4, 2.22, 0.36, 0.11, false));
-  g.add(cyl(0.032, 0.032, 0.14, chrome, 0.48, 0.24, -2.14, Math.PI / 2, 0, 0, 10));
-  g.add(box(0.16, 0.2, 0.025, dark, -0.8, 0.22, -1.52));
-  g.add(box(0.16, 0.2, 0.025, dark, 0.8, 0.22, -1.52));
-  g.add(dustBand(1.7, 3.7, 0.28));
-  addWheels(g, [[-0.86, 1.2], [0.86, 1.2], [-0.86, -1.18], [0.86, -1.18]], 0.33, 0.22);
+  g.add(lampBox("head", -0.54, 0.54, 2.14, 0.28, 0.12));
+  g.add(lampBox("head", 0.54, 0.54, 2.14, 0.28, 0.12));
+  g.add(lampBox("amber", -0.76, 0.5, 2.08, 0.1, 0.07));
+  g.add(lampBox("amber", 0.76, 0.5, 2.08, 0.1, 0.07));
+  g.add(lampBox("tail", -0.56, 0.54, -2.16, 0.22, 0.1, -1));
+  g.add(lampBox("tail", 0.56, 0.54, -2.16, 0.22, 0.1, -1));
+  g.add(mirror(paint, -0.88, 0.96, 0.38, -1));
+  g.add(mirror(paint, 0.88, 0.96, 0.38, 1));
+  g.add(plate(0, 0.4, -2.2, 0.4, 0.12, true));
+  g.add(plate(0, 0.38, 2.22, 0.36, 0.11, false));
+  g.add(cyl(0.03, 0.03, 0.14, chrome, 0.46, 0.24, -2.14, Math.PI / 2, 0, 0, 10));
+  g.add(box(0.14, 0.18, 0.024, dark, -0.78, 0.22, -1.5));
+  g.add(box(0.14, 0.18, 0.024, dark, 0.78, 0.22, -1.5));
+  g.add(dustBand(1.66, 3.8, 0.28));
+  addWheels(g, [[-0.86, 1.18], [0.86, 1.18], [-0.86, -1.16], [0.86, -1.16]], 0.33, 0.22);
   return g;
 }
 
 export function makePickup(color = 0xe8e4d8) {
   const g = new THREE.Group();
   g.name = "pickup";
-  const paint = paintMat(color, 0.48);
-  const glass = glassMat();
+  const paint = paintMat(color, 0.5);
   const dark = darkMat();
   const chrome = chromeMat();
   const bed = std(0x4a4338, { roughness: 0.94 });
   const rust = std(0x8a5a38, { roughness: 0.9 });
 
-  const hull = extrudeSide([
-    { z: 2.34, y: 0.32 },
-    { z: 2.38, y: 0.52 },
-    { z: 2.24, y: 0.7, cx: 2.38, cy: 0.62 },
-    { z: 1.28, y: 0.8 },
-    { z: 1.08, y: 0.86 },
-    { z: 0.86, y: 1.28, cx: 1.0, cy: 1.02 },
-    { z: 0.7, y: 1.5, cx: 0.8, cy: 1.44 },
-    { z: -0.18, y: 1.52 },
-    { z: -0.28, y: 1.16, cx: -0.2, cy: 1.4 },
-    { z: -0.32, y: 1.1 },
-    { z: -2.18, y: 1.08 },
-    { z: -2.3, y: 0.54, cx: -2.32, cy: 0.96 },
-    { z: -2.26, y: 0.32 },
-  ], 1.74, paint, 0.045);
+  g.add(loft([
+    { z: -2.28, halfW: 0.74, floorY: 0.32, roofY: 0.7, cornerR: 0.08 },
+    { z: -2.08, halfW: 0.86, floorY: 0.34, roofY: 1.06, cornerR: 0.1 },
+    { z: -0.28, halfW: 0.88, floorY: 0.34, roofY: 1.08, cornerR: 0.1 },
+    { z: -0.12, halfW: 0.88, floorY: 0.34, roofY: 0.92, cornerR: 0.1 },
+    { z: 0.72, halfW: 0.88, floorY: 0.34, roofY: 0.9, cornerR: 0.1 },
+    { z: 1.28, halfW: 0.86, floorY: 0.34, roofY: 0.78, cornerR: 0.1 },
+    { z: 2.18, halfW: 0.82, floorY: 0.32, roofY: 0.66, cornerR: 0.09 },
+    { z: 2.38, halfW: 0.7, floorY: 0.32, roofY: 0.52, cornerR: 0.08 },
+  ], paint, 12));
 
-  g.add(hull);
-  g.add(cabinVolume(1.42, 0.42, 1.05, 0, 1.16, 0.42));
-  g.add(box(1.28, 0.08, 0.4, seatMat(), 0, 0.96, 0.38));
-  g.add(box(1.42, 0.38, 0.03, glass, 0, 1.22, 1.04, -0.34));
-  g.add(box(1.34, 0.3, 0.03, glass, 0, 1.2, -0.12));
-  g.add(box(0.03, 0.3, 0.62, glass, -0.92, 1.2, 0.46));
-  g.add(box(0.03, 0.3, 0.62, glass, 0.92, 1.2, 0.46));
-  g.add(box(0.05, 0.4, 0.05, paint, -0.82, 1.18, 0.82));
-  g.add(box(0.05, 0.4, 0.05, paint, 0.82, 1.18, 0.82));
-  g.add(box(0.05, 0.36, 0.05, paint, -0.82, 1.18, 0.08));
-  g.add(box(0.05, 0.36, 0.05, paint, 0.82, 1.18, 0.08));
-  g.add(box(0.03, 0.028, 0.14, chrome, -0.9, 0.98, 0.52));
-  g.add(box(0.03, 0.028, 0.14, chrome, 0.9, 0.98, 0.52));
+  g.add(loft([
+    { z: -0.18, halfW: 0.78, floorY: 0.9, roofY: 1.18, cornerR: 0.08 },
+    { z: -0.02, halfW: 0.8, floorY: 0.92, roofY: 1.5, cornerR: 0.1 },
+    { z: 0.78, halfW: 0.8, floorY: 0.92, roofY: 1.52, cornerR: 0.1 },
+    { z: 1.02, halfW: 0.76, floorY: 0.9, roofY: 1.22, cornerR: 0.08 },
+  ], paint, 10));
 
-  g.add(box(1.48, 0.05, 1.78, bed, 0, 0.78, -1.18));
-  g.add(box(0.06, 0.32, 1.78, paint, -0.78, 0.96, -1.18));
-  g.add(box(0.06, 0.32, 1.78, paint, 0.78, 0.96, -1.18));
-  g.add(box(1.5, 0.3, 0.06, paint, 0, 0.96, -2.08));
-  g.add(box(1.46, 0.28, 0.06, paint, 0, 0.96, -0.3));
-  g.add(box(0.22, 0.03, 0.28, rust, 0.42, 0.82, -1.86));
-  g.add(box(0.18, 0.12, 0.22, std(0x6b4a28, { roughness: 0.92 }), -0.4, 0.88, -1.5));
+  g.add(box(1.22, 0.28, 0.82, cabinShade(), 0, 1.1, 0.4));
+  g.add(box(1.22, 0.08, 0.38, seatMat(), 0, 0.96, 0.36));
+  g.add(glassPane(1.28, 0.38, 0, 1.24, 1.08, -0.4));
+  g.add(glassPane(1.22, 0.28, 0, 1.24, -0.12));
+  g.add(glassPane(0.54, 0.28, -0.84, 1.24, 0.42, 0, Math.PI / 2));
+  g.add(glassPane(0.54, 0.28, 0.84, 1.24, 0.42, 0, -Math.PI / 2));
+  g.add(box(0.04, 0.36, 0.04, paint, -0.8, 1.18, 0.76));
+  g.add(box(0.04, 0.36, 0.04, paint, 0.8, 1.18, 0.76));
+  g.add(box(0.03, 0.026, 0.14, chrome, -0.9, 0.98, 0.5));
+  g.add(box(0.03, 0.026, 0.14, chrome, 0.9, 0.98, 0.5));
 
-  g.add(box(1.08, 0.22, 0.06, dark, 0, 0.58, 2.4));
-  for (let i = 0; i < 4; i++) g.add(box(0.96, 0.014, 0.018, chrome, 0, 0.5 + i * 0.042, 2.44));
-  g.add(box(1.82, 0.13, 0.16, chrome, 0, 0.34, 2.42));
-  g.add(box(1.74, 0.12, 0.14, chrome, 0, 0.34, -2.28));
-  [[-0.9, 1.44], [0.9, 1.44], [-0.9, -1.42], [0.9, -1.42]].forEach(([x, z]) => {
-    g.add(arch(paint, x, 0.4, z, 0.44));
+  g.add(box(1.46, 0.05, 1.78, bed, 0, 0.78, -1.18));
+  g.add(box(0.06, 0.34, 1.78, paint, -0.78, 0.96, -1.18));
+  g.add(box(0.06, 0.34, 1.78, paint, 0.78, 0.96, -1.18));
+  g.add(box(1.5, 0.32, 0.06, paint, 0, 0.96, -2.1));
+  g.add(box(1.46, 0.3, 0.06, paint, 0, 0.96, -0.28));
+  g.add(box(0.22, 0.03, 0.28, rust, 0.4, 0.82, -1.86));
+  g.add(box(0.18, 0.12, 0.22, std(0x6b4a28, { roughness: 0.92 }), -0.38, 0.88, -1.48));
+
+  g.add(box(1.02, 0.2, 0.06, dark, 0, 0.56, 2.4));
+  for (let i = 0; i < 4; i++) g.add(box(0.9, 0.012, 0.016, chrome, 0, 0.5 + i * 0.04, 2.44));
+  g.add(box(1.74, 0.12, 0.14, chrome, 0, 0.34, 2.42));
+  g.add(box(1.68, 0.11, 0.12, chrome, 0, 0.34, -2.3));
+  [[-0.9, 1.42], [0.9, 1.42], [-0.9, -1.4], [0.9, -1.4]].forEach(([x, z]) => {
+    g.add(well(x, z, 0.42));
   });
-  g.add(lampBox("head", -0.64, 0.64, 2.4, 0.3, 0.14));
-  g.add(lampBox("head", 0.64, 0.64, 2.4, 0.3, 0.14));
-  g.add(lampBox("amber", -0.86, 0.58, 2.32, 0.1, 0.08));
-  g.add(lampBox("amber", 0.86, 0.58, 2.32, 0.1, 0.08));
-  g.add(lampBox("tail", -0.66, 0.78, -2.28, 0.18, 0.12, -1));
-  g.add(lampBox("tail", 0.66, 0.78, -2.28, 0.18, 0.12, -1));
-  g.add(mirror(paint, -0.94, 1.12, 0.78, -1));
-  g.add(mirror(paint, 0.94, 1.12, 0.78, 1));
-  g.add(plate(0, 0.52, -2.32, 0.4, 0.12, true));
-  g.add(box(0.2, 0.24, 0.025, dark, -0.86, 0.22, -1.84));
-  g.add(box(0.2, 0.24, 0.025, dark, 0.86, 0.22, -1.84));
-  g.add(cyl(0.038, 0.038, 0.16, chrome, -0.48, 0.26, -2.3, Math.PI / 2, 0, 0, 10));
-  g.add(dustBand(1.76, 4.3, 0.3));
-  addWheels(g, [[-0.92, 1.44], [0.92, 1.44], [-0.92, -1.42], [0.92, -1.42]], 0.4, 0.26, { steel: true, lugs: 6 });
+  g.add(lampBox("head", -0.62, 0.62, 2.4, 0.28, 0.13));
+  g.add(lampBox("head", 0.62, 0.62, 2.4, 0.28, 0.13));
+  g.add(lampBox("amber", -0.84, 0.56, 2.32, 0.1, 0.08));
+  g.add(lampBox("amber", 0.84, 0.56, 2.32, 0.1, 0.08));
+  g.add(lampBox("tail", -0.64, 0.76, -2.3, 0.16, 0.12, -1));
+  g.add(lampBox("tail", 0.64, 0.76, -2.3, 0.16, 0.12, -1));
+  g.add(mirror(paint, -0.92, 1.12, 0.74, -1));
+  g.add(mirror(paint, 0.92, 1.12, 0.74, 1));
+  g.add(plate(0, 0.5, -2.34, 0.4, 0.12, true));
+  g.add(box(0.18, 0.22, 0.024, dark, -0.84, 0.22, -1.82));
+  g.add(box(0.18, 0.22, 0.024, dark, 0.84, 0.22, -1.82));
+  g.add(cyl(0.036, 0.036, 0.16, chrome, -0.46, 0.26, -2.3, Math.PI / 2, 0, 0, 10));
+  g.add(dustBand(1.74, 4.4, 0.3));
+  addWheels(g, [[-0.92, 1.42], [0.92, 1.42], [-0.92, -1.4], [0.92, -1.4]], 0.4, 0.26, { steel: true, lugs: 6 });
   return g;
 }
 
 export function makeMinibus(color = 0xf4f1e8) {
   const g = new THREE.Group();
   g.name = "minibus";
-  const paint = paintMat(color, 0.2);
-  const glass = glassMat();
+  const paint = paintMat(color, 0.22);
   const dark = darkMat();
   const chrome = chromeMat();
   const stripe = std(0x1f6b45, { roughness: 0.48, metalness: 0.12 });
   const gold = std(0xd4bc72, { roughness: 0.46 });
 
-  const hull = extrudeSide([
-    { z: 2.62, y: 0.34 },
-    { z: 2.66, y: 0.62 },
-    { z: 2.5, y: 0.92, cx: 2.66, cy: 0.78 },
-    { z: 2.32, y: 1.18 },
-    { z: 2.08, y: 1.72, cx: 2.28, cy: 1.42 },
-    { z: 1.78, y: 1.94, cx: 1.98, cy: 1.9 },
-    { z: -2.22, y: 1.96 },
-    { z: -2.52, y: 1.72, cx: -2.46, cy: 1.92 },
-    { z: -2.62, y: 0.7 },
-    { z: -2.56, y: 0.34, cx: -2.66, cy: 0.46 },
-  ], 1.9, paint, 0.05);
+  g.add(loft([
+    { z: -2.62, halfW: 0.82, floorY: 0.34, roofY: 0.78, cornerR: 0.1 },
+    { z: -2.42, halfW: 0.92, floorY: 0.34, roofY: 1.86, cornerR: 0.14 },
+    { z: -2.1, halfW: 0.94, floorY: 0.34, roofY: 1.96, cornerR: 0.14 },
+    { z: 1.7, halfW: 0.94, floorY: 0.34, roofY: 1.96, cornerR: 0.14 },
+    { z: 2.08, halfW: 0.92, floorY: 0.34, roofY: 1.88, cornerR: 0.14 },
+    { z: 2.42, halfW: 0.88, floorY: 0.34, roofY: 1.42, cornerR: 0.12 },
+    { z: 2.64, halfW: 0.76, floorY: 0.34, roofY: 0.86, cornerR: 0.1 },
+  ], paint, 12));
 
-  g.add(hull);
-  g.add(cabinVolume(1.62, 0.92, 4.4, 0, 1.28, -0.08));
-  g.add(box(1.7, 0.56, 0.03, glass, 0, 1.48, 2.34, -0.3));
-  g.add(box(1.52, 0.42, 0.03, glass, 0, 1.44, -2.58));
+  g.add(box(1.42, 0.7, 4.0, cabinShade(), 0, 1.22, -0.08));
+  g.add(glassPane(1.52, 0.48, 0, 1.5, 2.42, -0.42));
+  g.add(glassPane(1.38, 0.36, 0, 1.48, -2.52));
   for (let i = 0; i < 4; i++) {
-    const z = 1.18 - i * 0.88;
-    g.add(box(0.03, 0.48, 0.7, glass, -1.0, 1.46, z));
-    g.add(box(0.03, 0.48, 0.7, glass, 1.0, 1.46, z));
-    g.add(box(0.04, 0.54, 0.05, paint, -1.02, 1.46, z - 0.4));
-    g.add(box(0.04, 0.54, 0.05, paint, 1.02, 1.46, z - 0.4));
+    const z = 1.12 - i * 0.86;
+    g.add(glassPane(0.66, 0.44, -0.98, 1.48, z, 0, Math.PI / 2));
+    g.add(glassPane(0.66, 0.44, 0.98, 1.48, z, 0, -Math.PI / 2));
+    g.add(box(0.04, 0.5, 0.05, paint, -0.99, 1.48, z - 0.38));
+    g.add(box(0.04, 0.5, 0.05, paint, 0.99, 1.48, z - 0.38));
   }
-  g.add(box(1.94, 0.12, 5.05, stripe, 0, 1.02, -0.02));
-  g.add(box(1.95, 0.03, 5.06, gold, 0, 1.1, -0.02));
-  g.add(box(0.035, 1.16, 0.78, paint, 0.98, 1.08, 1.42));
-  g.add(box(0.03, 0.46, 0.6, glass, 1.01, 1.46, 1.42));
-  g.add(box(0.02, 0.04, 0.12, chrome, 1.03, 1.02, 1.16));
-  g.add(box(0.02, 1.14, 0.02, dark, 0.995, 1.08, 1.04));
-  g.add(box(0.02, 1.14, 0.02, dark, 0.995, 1.08, 1.8));
+  g.add(box(1.9, 0.12, 5.05, stripe, 0, 1.02, -0.02));
+  g.add(box(1.91, 0.03, 5.06, gold, 0, 1.1, -0.02));
+  g.add(box(0.035, 1.14, 0.76, paint, 0.96, 1.08, 1.4));
+  g.add(glassPane(0.56, 0.42, 1.0, 1.46, 1.4, 0, -Math.PI / 2));
+  g.add(box(0.02, 0.04, 0.12, chrome, 1.02, 1.02, 1.16));
+  g.add(box(0.02, 1.12, 0.02, dark, 0.985, 1.08, 1.04));
+  g.add(box(0.02, 1.12, 0.02, dark, 0.985, 1.08, 1.78));
 
-  g.add(box(1.12, 0.2, 0.05, dark, 0, 0.68, 2.62));
-  g.add(box(1.96, 0.13, 0.14, chrome, 0, 0.36, 2.66));
-  g.add(box(1.92, 0.13, 0.14, chrome, 0, 0.36, -2.62));
-  g.add(box(0.86, 0.12, 0.04, dark, 0, 1.78, 2.22));
-  g.add(box(0.74, 0.07, 0.02, std(0xe8d7a0, { emissive: 0x6a5420, emissiveIntensity: 0.18 }), 0, 1.78, 2.25));
-  [[-0.98, 1.64], [0.98, 1.64], [-0.98, -1.62], [0.98, -1.62]].forEach(([x, z]) => {
-    g.add(arch(paint, x, 0.42, z, 0.46));
+  g.add(box(1.08, 0.18, 0.05, dark, 0, 0.66, 2.64));
+  g.add(box(1.88, 0.12, 0.12, chrome, 0, 0.36, 2.66));
+  g.add(box(1.84, 0.12, 0.12, chrome, 0, 0.36, -2.62));
+  g.add(box(0.82, 0.1, 0.04, dark, 0, 1.76, 2.18));
+  g.add(box(0.7, 0.06, 0.02, std(0xe8d7a0, { emissive: 0x6a5420, emissiveIntensity: 0.18 }), 0, 1.76, 2.21));
+  [[-0.98, 1.62], [0.98, 1.62], [-0.98, -1.6], [0.98, -1.6]].forEach(([x, z]) => {
+    g.add(well(x, z, 0.44));
   });
-  g.add(lampBox("head", -0.68, 0.74, 2.62, 0.28, 0.14));
-  g.add(lampBox("head", 0.68, 0.74, 2.62, 0.28, 0.14));
-  g.add(lampBox("amber", -0.88, 0.68, 2.54, 0.1, 0.08));
-  g.add(lampBox("amber", 0.88, 0.68, 2.54, 0.1, 0.08));
-  g.add(lampBox("tail", -0.7, 0.8, -2.62, 0.2, 0.14, -1));
-  g.add(lampBox("tail", 0.7, 0.8, -2.62, 0.2, 0.14, -1));
-  g.add(mirror(paint, -1.02, 1.3, 2.08, -1));
-  g.add(mirror(paint, 1.02, 1.3, 2.08, 1));
-  g.add(plate(0, 0.52, -2.68, 0.4, 0.12, true));
-  g.add(dustBand(1.92, 5.0, 0.32));
-  addWheels(g, [[-0.98, 1.64], [0.98, 1.64], [-0.98, -1.62], [0.98, -1.62]], 0.41, 0.26, { lugs: 6 });
+  g.add(lampBox("head", -0.66, 0.72, 2.64, 0.26, 0.13));
+  g.add(lampBox("head", 0.66, 0.72, 2.64, 0.26, 0.13));
+  g.add(lampBox("amber", -0.86, 0.66, 2.54, 0.1, 0.08));
+  g.add(lampBox("amber", 0.86, 0.66, 2.54, 0.1, 0.08));
+  g.add(lampBox("tail", -0.68, 0.78, -2.62, 0.18, 0.13, -1));
+  g.add(lampBox("tail", 0.68, 0.78, -2.62, 0.18, 0.13, -1));
+  g.add(mirror(paint, -1.0, 1.28, 2.04, -1));
+  g.add(mirror(paint, 1.0, 1.28, 2.04, 1));
+  g.add(plate(0, 0.5, -2.68, 0.4, 0.12, true));
+  g.add(dustBand(1.88, 5.05, 0.32));
+  addWheels(g, [[-0.98, 1.62], [0.98, 1.62], [-0.98, -1.6], [0.98, -1.6]], 0.41, 0.26, { lugs: 6 });
   return g;
 }

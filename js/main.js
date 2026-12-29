@@ -63,6 +63,18 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.12;
 
 const scene = new THREE.Scene();
+const pmrem = new THREE.PMREMGenerator(renderer);
+const envScene = new THREE.Scene();
+envScene.add(new THREE.Mesh(
+  new THREE.SphereGeometry(30, 20, 14),
+  new THREE.MeshBasicMaterial({ color: 0x9ec4dc, side: THREE.BackSide })
+));
+envScene.add(new THREE.Mesh(
+  new THREE.SphereGeometry(28, 16, 10),
+  new THREE.MeshBasicMaterial({ color: 0xd8bc8c, side: THREE.BackSide, transparent: true, opacity: 0.38 })
+));
+scene.environment = pmrem.fromScene(envScene, 0.05).texture;
+pmrem.dispose();
 const camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, 0.1, 320);
 const cam = { yaw: Math.PI, pitch: 0.24, dist: 4.55 };
 const camPos = new THREE.Vector3(18, 10, 22);

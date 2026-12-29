@@ -224,9 +224,35 @@ export function makeRubber() {
   }, 128, 2);
 }
 
+export function makeCanopyCloth(color) {
+  const css = hexCss(color);
+  return canvasTexture((ctx, s) => {
+    ctx.fillStyle = css;
+    ctx.fillRect(0, 0, s, s);
+    ctx.strokeStyle = "rgba(255,255,255,0.08)";
+    ctx.lineWidth = 1;
+    for (let i = 0; i < s; i += 4) {
+      ctx.beginPath();
+      ctx.moveTo(i, 0);
+      ctx.lineTo(i + 6, s);
+      ctx.stroke();
+    }
+    ctx.strokeStyle = "rgba(12,28,18,0.16)";
+    for (let y = 10; y < s; y += 18) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.quadraticCurveTo(s * 0.5, y + 5, s, y);
+      ctx.stroke();
+    }
+    ctx.fillStyle = "rgba(92,68,38,0.12)";
+    ctx.fillRect(0, s * 0.72, s, s * 0.28);
+    noise(ctx, s, 0.1);
+  }, 128, 2);
+}
+
 export function makeGlassDirt() {
   return canvasTexture((ctx, s) => {
-    ctx.fillStyle = "#d7e6ec";
+    ctx.fillStyle = "#7f9eaa";
     ctx.fillRect(0, 0, s, s);
     for (let i = 0; i < 90; i++) {
       ctx.fillStyle = `rgba(176,146,96,${0.05 + Math.random() * 0.12})`;
