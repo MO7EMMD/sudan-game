@@ -50,7 +50,7 @@ renderer.toneMappingExposure = 1.08;
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, 0.1, 320);
-const cam = { yaw: Math.PI, pitch: 0.32, dist: 7.4 };
+const cam = { yaw: Math.PI, pitch: 0.24, dist: 4.55 };
 const camPos = new THREE.Vector3(18, 10, 22);
 
 const world = buildWorld(scene);
@@ -66,7 +66,7 @@ const player = {
   vehicle: null,
   walk: 0,
 };
-player.mesh.scale.setScalar(1.12);
+player.mesh.scale.setScalar(1.06);
 scene.add(player.mesh);
 
 const npcs = [];
@@ -87,7 +87,7 @@ paths.forEach((path, pi) => {
     const mesh = makePerson(look.kind, look);
     const start = path[i % path.length];
     mesh.position.set(start.x, 0, start.z);
-    mesh.scale.setScalar(1.1);
+    mesh.scale.setScalar(1.04);
     scene.add(mesh);
     npcs.push({
       mesh,
@@ -484,8 +484,8 @@ function updateCamera(dt) {
     cam.yaw += diff * Math.min(1, dt * 2.2);
   }
 
-  const dist = player.vehicle ? 9.6 : cam.dist;
-  const targetY = player.vehicle ? 1.7 : 1.55 + player.y;
+  const dist = player.vehicle ? 8.1 : cam.dist;
+  const targetY = player.vehicle ? 1.18 : 1.12 + player.y;
   let useDist = dist;
   for (let i = 0; i < 6; i++) {
     const tx = player.x - Math.sin(cam.yaw) * Math.cos(cam.pitch) * useDist;
@@ -521,8 +521,8 @@ function tick() {
     if (touchButtons.honk) { tryHonk(); touchButtons.honk = false; }
   } else {
     updateNpcs(dt);
-    camera.position.set(6, 8.5, 16);
-    camera.lookAt(28, 0.4, 2);
+    camera.position.set(8, 6.2, 14);
+    camera.lookAt(22, 1.1, -2);
   }
   renderer.render(scene, camera);
 }
@@ -670,5 +670,17 @@ window.__NILE_GAME__ = {
     const v = vehicles.find((item) => item.kind === kind) || vehicles[0];
     player.x = v.x + 1.7;
     player.z = v.z;
+  },
+  place: (x, z, heading) => {
+    player.vehicle = null;
+    player.mesh.visible = true;
+    player.x = x;
+    player.z = z;
+    if (heading != null) {
+      player.heading = heading;
+      cam.yaw = heading;
+    }
+    player.mesh.position.set(player.x, player.y, player.z);
+    player.mesh.rotation.y = player.heading;
   },
 };

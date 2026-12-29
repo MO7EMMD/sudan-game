@@ -25,122 +25,164 @@ function noise(ctx, size, alpha = 0.08) {
 
 export function makeAsphalt() {
   return canvasTexture((ctx, s) => {
-    ctx.fillStyle = "#3d3a36";
+    ctx.fillStyle = "#3a3c3e";
     ctx.fillRect(0, 0, s, s);
-    noise(ctx, s, 0.18);
-    ctx.strokeStyle = "rgba(20,18,16,0.35)";
-    for (let i = 0; i < 18; i++) {
+    noise(ctx, s, 0.14);
+    for (let i = 0; i < 900; i++) {
+      const g = 40 + Math.floor(Math.random() * 50);
+      ctx.fillStyle = `rgba(${g},${g + 2},${g + 4},${0.18 + Math.random() * 0.25})`;
+      ctx.fillRect(Math.random() * s, Math.random() * s, 1 + Math.random() * 2, 1 + Math.random() * 2);
+    }
+    ctx.strokeStyle = "rgba(18,18,18,0.22)";
+    ctx.lineWidth = 1;
+    for (let i = 0; i < 7; i++) {
       ctx.beginPath();
-      ctx.moveTo(Math.random() * s, Math.random() * s);
-      ctx.lineTo(Math.random() * s, Math.random() * s);
+      let x = Math.random() * s;
+      let y = Math.random() * s;
+      ctx.moveTo(x, y);
+      for (let k = 0; k < 4; k++) {
+        x += (Math.random() - 0.5) * 28;
+        y += (Math.random() - 0.5) * 28;
+        ctx.lineTo(x, y);
+      }
       ctx.stroke();
     }
-    ctx.fillStyle = "rgba(210,190,140,0.08)";
-    for (let i = 0; i < 40; i++) ctx.fillRect(Math.random() * s, Math.random() * s, 8, 2);
-  }, 256, 8);
+  }, 256, 1);
 }
 
 export function makeSidewalk() {
   return canvasTexture((ctx, s) => {
-    ctx.fillStyle = "#cbb892";
+    ctx.fillStyle = "#b7a07a";
     ctx.fillRect(0, 0, s, s);
-    ctx.strokeStyle = "rgba(90,70,45,0.28)";
-    for (let y = 0; y < s; y += 32) {
-      for (let x = 0; x < s; x += 32) ctx.strokeRect(x + 1, y + 1, 30, 30);
+    const tile = 64;
+    for (let y = 0; y < s; y += tile) {
+      for (let x = 0; x < s; x += tile) {
+        const shade = 168 + Math.floor(Math.random() * 22);
+        ctx.fillStyle = `rgb(${shade + 18},${shade},${shade - 28})`;
+        ctx.fillRect(x + 2, y + 2, tile - 4, tile - 4);
+        ctx.fillStyle = "rgba(255,255,255,0.06)";
+        ctx.fillRect(x + 2, y + 2, tile - 4, 8);
+      }
     }
-    noise(ctx, s, 0.1);
-  }, 256, 6);
+    noise(ctx, s, 0.08);
+  }, 256, 1);
 }
 
 export function makeSand() {
   return canvasTexture((ctx, s) => {
-    ctx.fillStyle = "#c9a56a";
+    ctx.fillStyle = "#c6a36a";
     ctx.fillRect(0, 0, s, s);
-    noise(ctx, s, 0.16);
-    ctx.fillStyle = "rgba(160,120,70,0.12)";
-    for (let i = 0; i < 30; i++) {
-      ctx.beginPath();
-      ctx.ellipse(Math.random() * s, Math.random() * s, 18, 6, Math.random(), 0, Math.PI * 2);
-      ctx.fill();
+    noise(ctx, s, 0.18);
+    for (let i = 0; i < 500; i++) {
+      const shade = 150 + Math.floor(Math.random() * 40);
+      ctx.fillStyle = `rgba(${shade},${shade - 28},${shade - 62},0.22)`;
+      ctx.fillRect(Math.random() * s, Math.random() * s, 2, 2);
     }
-  }, 256, 18);
+  }, 256, 1);
 }
 
 export function makePlaster(base) {
   return canvasTexture((ctx, s) => {
     ctx.fillStyle = base;
     ctx.fillRect(0, 0, s, s);
-    noise(ctx, s, 0.12);
-    ctx.fillStyle = "rgba(90,60,30,0.08)";
-    ctx.fillRect(0, s * 0.78, s, s * 0.22);
-    ctx.strokeStyle = "rgba(70,50,30,0.12)";
-    for (let i = 0; i < 8; i++) {
-      ctx.beginPath();
-      ctx.moveTo(0, 20 + i * 28);
-      ctx.lineTo(s, 24 + i * 28);
-      ctx.stroke();
-    }
-  }, 256, 2);
+    noise(ctx, s, 0.1);
+    ctx.fillStyle = "rgba(90,60,30,0.1)";
+    ctx.fillRect(0, s * 0.82, s, s * 0.18);
+  }, 256, 1);
 }
 
 export function makeFacade(wall, glass = "#6f93a4") {
   return canvasTexture((ctx, s) => {
     ctx.fillStyle = wall;
     ctx.fillRect(0, 0, s, s);
-    noise(ctx, s, 0.08);
+    noise(ctx, s, 0.07);
+    ctx.fillStyle = "rgba(90,58,36,0.16)";
+    ctx.fillRect(0, s - 28, s, 28);
     const cols = 4;
     const rows = 5;
     for (let r = 0; r < rows; r++) {
       for (let c = 0; c < cols; c++) {
-        const x = 18 + c * 58;
-        const y = 16 + r * 46;
-        ctx.fillStyle = "#5a4634";
-        ctx.fillRect(x - 3, y - 3, 34, 30);
+        const x = 16 + c * 60;
+        const y = 14 + r * 46;
+        ctx.fillStyle = "#4e3b2c";
+        ctx.fillRect(x - 4, y - 4, 38, 34);
         ctx.fillStyle = glass;
-        ctx.fillRect(x, y, 28, 24);
-        ctx.fillStyle = "rgba(255,255,255,0.18)";
-        ctx.fillRect(x, y, 12, 24);
+        ctx.fillRect(x, y, 30, 26);
+        ctx.fillStyle = "rgba(255,255,255,0.2)";
+        ctx.fillRect(x, y, 11, 26);
+        ctx.strokeStyle = "rgba(40,28,18,0.45)";
+        ctx.strokeRect(x, y, 30, 26);
         if ((r + c) % 3 === 0) {
-          ctx.fillStyle = "#8a8f86";
-          ctx.fillRect(x + 30, y + 8, 10, 8);
+          ctx.fillStyle = "#cfc8ba";
+          ctx.fillRect(x + 32, y + 10, 12, 9);
+          ctx.fillStyle = "#8d877c";
+          ctx.fillRect(x + 34, y + 12, 8, 5);
         }
       }
     }
   }, 256, 1);
 }
 
+export function makeBank() {
+  return canvasTexture((ctx, s) => {
+    ctx.fillStyle = "#a67c4e";
+    ctx.fillRect(0, 0, s, s);
+    noise(ctx, s, 0.2);
+    for (let i = 0; i < 80; i++) {
+      const shade = 110 + Math.floor(Math.random() * 55);
+      ctx.fillStyle = `rgba(${shade}, ${shade - 30}, ${shade - 58}, 0.32)`;
+      ctx.beginPath();
+      ctx.arc(Math.random() * s, Math.random() * s, 1.4 + Math.random() * 4.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = "rgba(62,84,46,0.14)";
+    for (let i = 0; i < 14; i++) {
+      ctx.beginPath();
+      ctx.ellipse(Math.random() * s, Math.random() * s, 10 + Math.random() * 12, 5 + Math.random() * 6, Math.random(), 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }, 256, 1);
+}
+
 export function makeWater() {
   return canvasTexture((ctx, s) => {
-    const g = ctx.createLinearGradient(0, 0, s, s);
-    g.addColorStop(0, "#1d5d78");
-    g.addColorStop(0.5, "#2d7d96");
-    g.addColorStop(1, "#1a4f68");
+    const g = ctx.createLinearGradient(0, 0, 0, s);
+    g.addColorStop(0, "#1a6280");
+    g.addColorStop(0.45, "#2a86a0");
+    g.addColorStop(1, "#174e68");
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, s, s);
-    ctx.strokeStyle = "rgba(230,245,255,0.22)";
-    for (let i = 0; i < 28; i++) {
+    ctx.strokeStyle = "rgba(236,248,255,0.28)";
+    ctx.lineWidth = 2;
+    for (let i = 0; i < 36; i++) {
       ctx.beginPath();
-      const y = i * 10;
+      const y = i * 14 + Math.random() * 4;
       ctx.moveTo(0, y);
-      ctx.bezierCurveTo(40, y + 8, 90, y - 8, s, y + 3);
+      ctx.bezierCurveTo(s * 0.25, y + 10, s * 0.7, y - 10, s, y + 4);
       ctx.stroke();
     }
-    noise(ctx, s, 0.06);
-  }, 512, 6);
+    ctx.fillStyle = "rgba(255,255,255,0.08)";
+    for (let i = 0; i < 40; i++) {
+      ctx.beginPath();
+      ctx.ellipse(Math.random() * s, Math.random() * s, 18, 3, 0.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    noise(ctx, s, 0.05);
+  }, 512, 1);
 }
 
 export function makeCloth(color) {
   return canvasTexture((ctx, s) => {
     ctx.fillStyle = color;
     ctx.fillRect(0, 0, s, s);
-    ctx.strokeStyle = "rgba(255,255,255,0.12)";
-    for (let i = 0; i < s; i += 6) {
+    ctx.strokeStyle = "rgba(255,255,255,0.1)";
+    for (let i = 0; i < s; i += 5) {
       ctx.beginPath();
       ctx.moveTo(i, 0);
-      ctx.lineTo(i + 10, s);
+      ctx.lineTo(i + 8, s);
       ctx.stroke();
     }
-    noise(ctx, s, 0.08);
+    noise(ctx, s, 0.07);
   }, 128, 2);
 }
 
@@ -150,10 +192,10 @@ export function makeSky() {
   canvas.height = 256;
   const ctx = canvas.getContext("2d");
   const g = ctx.createLinearGradient(0, 0, 0, 256);
-  g.addColorStop(0, "#4f8fbe");
-  g.addColorStop(0.42, "#9ec4dc");
-  g.addColorStop(0.7, "#e7c99a");
-  g.addColorStop(1, "#d7b07a");
+  g.addColorStop(0, "#3f84b8");
+  g.addColorStop(0.38, "#8eb9d6");
+  g.addColorStop(0.68, "#e4c89a");
+  g.addColorStop(1, "#d2ae78");
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, 16, 256);
   const tex = new THREE.CanvasTexture(canvas);
