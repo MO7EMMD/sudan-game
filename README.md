@@ -40,7 +40,11 @@ npx --yes serve -l 8080
 
 ## الاستضافة
 
-اللعبة موقع ثابت: `index.html` و`css` و`js` و`vendor`. تُنشر على Cloudflare Pages باسم مشروع مستقل عن بوابة المشاريع.
+اللعبة موقع ثابت: `index.html` و`css` و`js` و`vendor`.
+
+النسخة المنشورة: https://sudan-game.pages.dev
+
+مشروع Cloudflare Pages اسمه `sudan-game`، وهو مستقل عن عامل البوابة.
 
 ## التحكم
 
