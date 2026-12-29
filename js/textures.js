@@ -226,7 +226,7 @@ export function makeRubber() {
 
 export function makeGlassDirt() {
   return canvasTexture((ctx, s) => {
-    ctx.fillStyle = "rgba(168,196,206,0.18)";
+    ctx.fillStyle = "#d7e6ec";
     ctx.fillRect(0, 0, s, s);
     for (let i = 0; i < 90; i++) {
       ctx.fillStyle = `rgba(176,146,96,${0.05 + Math.random() * 0.12})`;
