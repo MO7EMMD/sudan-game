@@ -171,6 +171,120 @@ export function makeWater() {
   }, 512, 1);
 }
 
+function hexCss(color) {
+  if (typeof color === "string") return color;
+  return "#" + color.toString(16).padStart(6, "0");
+}
+
+export function makeWeatheredPaint(color, wear = 0.38) {
+  const css = hexCss(color);
+  return canvasTexture((ctx, s) => {
+    ctx.fillStyle = css;
+    ctx.fillRect(0, 0, s, s);
+    const fade = ctx.createLinearGradient(0, 0, 0, s);
+    fade.addColorStop(0, "rgba(255,248,230,0.16)");
+    fade.addColorStop(0.42, "rgba(255,255,255,0)");
+    fade.addColorStop(1, `rgba(92,68,38,${0.18 + wear * 0.28})`);
+    ctx.fillStyle = fade;
+    ctx.fillRect(0, 0, s, s);
+    for (let i = 0; i < 420; i++) {
+      const a = 0.05 + Math.random() * 0.16 * wear;
+      ctx.fillStyle = `rgba(168,132,78,${a})`;
+      ctx.fillRect(Math.random() * s, Math.random() * s, 1 + Math.random() * 3.4, 1 + Math.random() * 2.2);
+    }
+    ctx.strokeStyle = `rgba(70,52,32,${0.08 + wear * 0.12})`;
+    ctx.lineWidth = 1;
+    for (let i = 0; i < 18; i++) {
+      ctx.beginPath();
+      const x = Math.random() * s;
+      const y = Math.random() * s;
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + (Math.random() - 0.5) * 36, y + (Math.random() - 0.5) * 10);
+      ctx.stroke();
+    }
+    ctx.fillStyle = `rgba(48,36,22,${0.08 + wear * 0.14})`;
+    ctx.fillRect(0, s * 0.78, s, s * 0.22);
+    noise(ctx, s, 0.07 + wear * 0.05);
+  }, 256, 1);
+}
+
+export function makeRubber() {
+  return canvasTexture((ctx, s) => {
+    ctx.fillStyle = "#1a1a1a";
+    ctx.fillRect(0, 0, s, s);
+    ctx.strokeStyle = "rgba(40,40,40,0.9)";
+    ctx.lineWidth = 6;
+    for (let y = 8; y < s; y += 16) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(s, y + 8);
+      ctx.stroke();
+    }
+    noise(ctx, s, 0.12);
+  }, 128, 2);
+}
+
+export function makeGlassDirt() {
+  return canvasTexture((ctx, s) => {
+    ctx.fillStyle = "rgba(168,196,206,0.18)";
+    ctx.fillRect(0, 0, s, s);
+    for (let i = 0; i < 90; i++) {
+      ctx.fillStyle = `rgba(176,146,96,${0.05 + Math.random() * 0.12})`;
+      ctx.beginPath();
+      ctx.ellipse(Math.random() * s, Math.random() * s, 4 + Math.random() * 10, 2 + Math.random() * 5, Math.random(), 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.strokeStyle = "rgba(255,255,255,0.18)";
+    ctx.lineWidth = 8;
+    ctx.beginPath();
+    ctx.moveTo(s * 0.1, 0);
+    ctx.lineTo(s * 0.45, s);
+    ctx.stroke();
+  }, 128, 1);
+}
+
+export function makePlateTexture() {
+  const canvas = document.createElement("canvas");
+  canvas.width = 256;
+  canvas.height = 96;
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = "#f4f0e4";
+  ctx.fillRect(0, 0, 256, 96);
+  ctx.strokeStyle = "#2a2a2a";
+  ctx.lineWidth = 6;
+  ctx.strokeRect(4, 4, 248, 88);
+  ctx.fillStyle = "#1d4f38";
+  ctx.fillRect(8, 8, 240, 18);
+  ctx.fillStyle = "#f4f0e4";
+  ctx.font = "bold 14px Tahoma, Arial";
+  ctx.textAlign = "center";
+  ctx.fillText("السودان", 128, 22);
+  ctx.fillStyle = "#1a1a1a";
+  ctx.font = "bold 36px Tahoma, Arial";
+  ctx.direction = "rtl";
+  ctx.fillText("٤٨٢١", 128, 68);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  return tex;
+}
+
+export function makeDustHaze() {
+  return canvasTexture((ctx, s) => {
+    ctx.clearRect(0, 0, s, s);
+    for (let i = 0; i < 70; i++) {
+      const g = ctx.createRadialGradient(
+        Math.random() * s, Math.random() * s, 2,
+        Math.random() * s, Math.random() * s, 18 + Math.random() * 28
+      );
+      g.addColorStop(0, "rgba(186,150,92,0.22)");
+      g.addColorStop(1, "rgba(186,150,92,0)");
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, s, s);
+    }
+  }, 256, 1);
+}
+
 export function makeCloth(color) {
   return canvasTexture((ctx, s) => {
     ctx.fillStyle = color;

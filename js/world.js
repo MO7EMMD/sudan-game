@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { makeAsphalt, makeBank, makeFacade, makeSand, makeSidewalk, makeSky, makeWater } from "./textures.js";
+import { makeAsphalt, makeBank, makeDustHaze, makeFacade, makeSand, makeSidewalk, makeSky, makeWater } from "./textures.js";
 import { makeBoat, makeLamp, makeMinibus, makePalm, makePickup, makeRaksha, makeSedan, makeSign } from "./models.js";
 
 function tilePlane(geo, width, depth, tile) {
@@ -48,12 +48,12 @@ export function buildWorld(scene) {
   const waterMap = makeWater();
 
   scene.background = makeSky();
-  scene.fog = new THREE.Fog(0xd7be96, 70, 220);
+  scene.fog = new THREE.Fog(0xd4b888, 58, 210);
 
-  const hemi = new THREE.HemisphereLight(0xfff1d2, 0x6d7b58, 0.72);
+  const hemi = new THREE.HemisphereLight(0xfff1d2, 0x6a5a40, 0.78);
   scene.add(hemi);
-  const sun = new THREE.DirectionalLight(0xffe0b0, 1.35);
-  sun.position.set(-38, 52, 22);
+  const sun = new THREE.DirectionalLight(0xffe2b4, 1.48);
+  sun.position.set(-34, 48, 18);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
   sun.shadow.camera.near = 2;
@@ -119,6 +119,22 @@ export function buildWorld(scene) {
     dash.position.set(18.2, 0.045, z);
     scene.add(dash);
   }
+
+  const dustMap = makeDustHaze();
+  const dustMat = new THREE.MeshStandardMaterial({
+    map: dustMap,
+    transparent: true,
+    opacity: 0.42,
+    roughness: 1,
+    depthWrite: false,
+  });
+  [[18.2, -8, 8.4, 18], [18.2, 22, 8.2, 16], [8.5, 18.5, 7.2, 10], [-18, -20, 8, 14]].forEach(([x, z, w, d]) => {
+    const dust = new THREE.Mesh(new THREE.PlaneGeometry(w, d), dustMat);
+    dust.rotation.x = -Math.PI / 2;
+    dust.position.set(x, 0.038, z);
+    dust.receiveShadow = true;
+    scene.add(dust);
+  });
 
   const bankMap = makeBank();
   const bankMat = new THREE.MeshStandardMaterial({ map: bankMap, roughness: 0.98 });
@@ -451,9 +467,9 @@ export function buildWorld(scene) {
     vehicles.push({ kind, name, mesh, x, z, heading, speed: 0, ...stats, home: { x, z, heading } });
   }
 
-  parkVehicle("sedan", "العربية", makeSedan(0xf4f1ea), 16.4, 10, 0, { radius: 1.85, maxSpeed: 24, accel: 17, turn: 1.65 });
+  parkVehicle("sedan", "العربية", makeSedan(0xf3efe4), 16.4, 10, 0, { radius: 1.85, maxSpeed: 24, accel: 17, turn: 1.65 });
   parkVehicle("raksha", "الركشة", makeRaksha(), 16.4, -10, Math.PI, { radius: 1.4, maxSpeed: 15, accel: 12, turn: 2.2 });
-  parkVehicle("pickup", "البيكب", makePickup(0xe7e1d2), 8.5, 18.5, Math.PI / 2, { radius: 2.05, maxSpeed: 21, accel: 14, turn: 1.45 });
+  parkVehicle("pickup", "البيكب", makePickup(0xe4dcc8), 8.5, 18.5, Math.PI / 2, { radius: 2.05, maxSpeed: 21, accel: 14, turn: 1.45 });
   parkVehicle("raksha", "الركشة", makeRaksha({ body: 0xd9a012, canopy: 0x245c38 }), -18, 12, 0, { radius: 1.4, maxSpeed: 15, accel: 12, turn: 2.2 });
   const parkedBus = makeMinibus();
   parkedBus.position.set(8.2, 0, -18);
@@ -466,12 +482,12 @@ export function buildWorld(scene) {
   scene.add(bus);
   traffic.push({ mesh: bus, x: -18, z: -36, heading: 0, speed: 7.5, axis: "z", min: -70, max: 70, lane: -18 });
 
-  const ambientCar = makeSedan(0xc9d0d4);
+  const ambientCar = makeSedan(0xefe6d2);
   ambientCar.position.set(-45, 0, 18);
   scene.add(ambientCar);
   traffic.push({ mesh: ambientCar, x: -45, z: 18, heading: Math.PI / 2, speed: 8.5, axis: "x", min: -70, max: 10, lane: 18 });
 
-  const ambientPickup = makePickup(0xd8c7a2);
+  const ambientPickup = makePickup(0xdcc9a4);
   ambientPickup.position.set(18.2, 0, 40);
   scene.add(ambientPickup);
   traffic.push({ mesh: ambientPickup, x: 18.2, z: 40, heading: Math.PI, speed: 7, axis: "z", min: -68, max: 68, lane: 18.2, reverse: true });
