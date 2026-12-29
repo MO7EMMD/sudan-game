@@ -57,9 +57,25 @@
       <h1>النيل</h1>
       <p class="lead">حي على ضفاف الخرطوم وأم درمان. امشِ وسط الناس، اركب الركشة أو العربية أو البيكب، ولفّ الكورنيش على مهلك.</p>
       <div class="actions">
-        <button type="button" id="btnStart" class="primary">يلا نبدأ</button>
+        <button type="button" id="btnStart" class="primary">العب كضيف</button>
         <button type="button" id="btnHelpStart">كيف تلعب</button>
       </div>
+      <form id="accountForm" class="account-form">
+        <p class="account-title">حساب لحفظ التقدم</p>
+        <label>البريد
+          <input id="accountEmail" type="email" autocomplete="username" />
+        </label>
+        <label>كلمة المرور
+          <input id="accountPassword" type="password" autocomplete="current-password" minlength="6" />
+        </label>
+        <div class="actions">
+          <button type="button" id="btnSignIn">دخول</button>
+          <button type="button" id="btnSignUp">إنشاء حساب</button>
+          <button type="button" id="btnSignOut" class="hidden">خروج</button>
+          <button type="button" id="btnStartSaved" class="primary hidden">كمّل الحفظ</button>
+        </div>
+        <p id="accountStatus" class="fine">العب كضيف، أو أنشئ حساب عشان تحفظ موقعك وأكواب الشاي.</p>
+      </form>
       <p class="fine">ما في حرب ولا عنف حقيقي. اللعب كله تمثيل بسيط ورسوم من الكود.</p>
     </div>
   </section>
@@ -100,9 +116,11 @@
     <div class="card">
       <h2>اللعب واقف</h2>
       <p class="lead">النيل مستنيك. تقدر ترجع أو تشوف التحكم.</p>
+      <p id="pauseAccount" class="fine"></p>
       <div class="actions">
         <button type="button" id="btnResume" class="primary">كمّل اللعب</button>
         <button type="button" id="btnHelpPause">كيف تلعب</button>
+        <button type="button" id="btnSaveNow" class="hidden">احفظ التقدم</button>
         <button type="button" id="btnRestart">من الأول</button>
       </div>
     </div>

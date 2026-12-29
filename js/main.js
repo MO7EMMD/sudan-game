@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { getAccountState, initAccounts, onAccountChange, signIn, signOut, signUp, writeSave } from "./accounts.js";
 import { animatePerson, makePerson, spinWheels } from "./models.js";
 import { buildWorld, updateTraffic, updateWater } from "./world.js";
 
@@ -24,6 +25,16 @@ const ui = {
   btnUse: document.getElementById("btnUse"),
   btnPush: document.getElementById("btnPush"),
   btnHonk: document.getElementById("btnHonk"),
+  accountEmail: document.getElementById("accountEmail"),
+  accountPassword: document.getElementById("accountPassword"),
+  accountStatus: document.getElementById("accountStatus"),
+  btnStart: document.getElementById("btnStart"),
+  pauseAccount: document.getElementById("pauseAccount"),
+  btnSignIn: document.getElementById("btnSignIn"),
+  btnSignUp: document.getElementById("btnSignUp"),
+  btnSignOut: document.getElementById("btnSignOut"),
+  btnStartSaved: document.getElementById("btnStartSaved"),
+  btnSaveNow: document.getElementById("btnSaveNow"),
 };
 
 const keys = new Set();
@@ -38,6 +49,9 @@ let helpFrom = "start";
 const clock = new THREE.Clock();
 let teaCollected = 0;
 let won = false;
+let pendingSave = null;
+let saveTimer = 0;
+let lastSaveAt = 0;
 
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -199,13 +213,82 @@ function showScreen(name) {
   ui.touch.classList.toggle("hidden", !(playing && isTouch));
 }
 
+function captureProgress() {
+  return {
+    x: player.x,
+    y: player.y,
+    z: player.z,
+    heading: player.heading,
+    teaCount: teaCollected,
+    teaIds: teas.filter((t) => t.taken).map((t) => t.id),
+    inVehicle: Boolean(player.vehicle),
+    vehicleKind: player.vehicle ? player.vehicle.kind : null,
+  };
+}
+
+function applySave(saved) {
+  if (!saved) return;
+  const x = Number(saved.x);
+  const z = Number(saved.z);
+  const y = Number(saved.y) || 0;
+  if (!Number.isFinite(x) || !Number.isFinite(z)) return;
+  player.vehicle = null;
+  player.mesh.visible = true;
+  player.x = Math.max(-87, Math.min(24.7, x));
+  player.z = Math.max(-87, Math.min(87, z));
+  player.y = Math.max(0, y);
+  player.heading = Number.isFinite(Number(saved.heading)) ? Number(saved.heading) : Math.PI;
+  cam.yaw = player.heading;
+  const ids = Array.isArray(saved.tea_ids) ? saved.tea_ids.map(Number) : [];
+  teaCollected = 0;
+  teas.forEach((t) => {
+    const taken = ids.length ? ids.includes(t.id) : t.id < Number(saved.tea_count || 0);
+    t.taken = taken;
+    t.mesh.visible = !taken;
+    if (taken) teaCollected += 1;
+  });
+  won = teaCollected >= 5;
+  const kind = saved.vehicle_kind;
+  if (saved.in_vehicle && (kind === "sedan" || kind === "raksha" || kind === "pickup")) {
+    const vehicle = vehicles.find((item) => item.kind === kind);
+    if (vehicle && !circleHits(player.x, player.z, vehicle.radius)) {
+      vehicle.x = player.x;
+      vehicle.z = player.z;
+      vehicle.heading = player.heading;
+      vehicle.speed = 0;
+      vehicle.mesh.position.set(vehicle.x, 0, vehicle.z);
+      vehicle.mesh.rotation.y = vehicle.heading;
+      player.vehicle = vehicle;
+      player.mesh.visible = false;
+    }
+  }
+  player.mesh.position.set(player.x, player.y, player.z);
+  player.mesh.rotation.y = player.heading;
+}
+
+async function saveProgress(force = false) {
+  const account = getAccountState();
+  if (!account.signedIn) return { ok: false, reason: "guest" };
+  const now = performance.now();
+  if (!force && now - lastSaveAt < 4000) return { ok: false, reason: "wait" };
+  lastSaveAt = now;
+  return writeSave(captureProgress());
+}
+
 function startGame(reset = false) {
   ensureAudio();
-  if (reset) resetWorld();
+  if (reset) {
+    resetWorld();
+    pendingSave = null;
+  } else if (getAccountState().signedIn && pendingSave) {
+    applySave(pendingSave);
+    pendingSave = null;
+  }
   mode = "play";
   showScreen("play");
   clock.getDelta();
   if (!isTouch) canvas.requestPointerLock?.();
+  saveProgress(true);
 }
 
 function pauseGame() {
@@ -213,6 +296,12 @@ function pauseGame() {
   mode = "pause";
   showScreen("pause");
   document.exitPointerLock?.();
+  const account = getAccountState();
+  ui.pauseAccount.textContent = account.signedIn
+    ? `الحساب: ${account.email}`
+    : "تلعب كضيف. سجّل الدخول من الشاشة الأولى عشان تحفظ التقدم.";
+  ui.btnSaveNow.classList.toggle("hidden", !account.signedIn);
+  saveProgress(true);
 }
 
 function resumeGame() {
@@ -515,6 +604,11 @@ function tick() {
     updateNpcs(dt);
     updateCamera(dt);
     updateHud();
+    saveTimer += dt;
+    if (saveTimer > 8) {
+      saveTimer = 0;
+      saveProgress(false);
+    }
     if (touchButtons.jump) { tryJump(); touchButtons.jump = false; }
     if (touchButtons.use) { tryUse(); touchButtons.use = false; }
     if (touchButtons.push) { tryPush(); touchButtons.push = false; }
@@ -525,6 +619,24 @@ function tick() {
     camera.lookAt(22, 1.1, -2);
   }
   renderer.render(scene, camera);
+}
+
+function renderAccount(account) {
+  ui.accountStatus.textContent = account.status;
+  ui.btnSignOut.classList.toggle("hidden", !account.signedIn);
+  ui.btnStartSaved.classList.toggle("hidden", !(account.signedIn && account.save));
+  ui.btnSignIn.classList.toggle("hidden", account.signedIn);
+  ui.btnSignUp.classList.toggle("hidden", account.signedIn);
+  ui.btnStart.textContent = account.signedIn ? "ابدأ اللعب" : "العب كضيف";
+  if (account.signedIn && account.save) pendingSave = account.save;
+  if (!account.signedIn) pendingSave = null;
+}
+
+function accountFields() {
+  return {
+    email: ui.accountEmail.value.trim(),
+    password: ui.accountPassword.value,
+  };
 }
 
 function bindUi() {
@@ -539,6 +651,25 @@ function bindUi() {
   document.getElementById("btnRestart").onclick = () => startGame(true);
   document.getElementById("btnWinClose").onclick = resumeGame;
   ui.pauseBtn.onclick = pauseGame;
+  ui.btnSignIn.onclick = async () => {
+    const { email, password } = accountFields();
+    await signIn(email, password);
+  };
+  ui.btnSignUp.onclick = async () => {
+    const { email, password } = accountFields();
+    await signUp(email, password);
+  };
+  ui.btnSignOut.onclick = async () => {
+    await signOut();
+    pendingSave = null;
+  };
+  ui.btnStartSaved.onclick = () => {
+    pendingSave = getAccountState().save;
+    startGame(false);
+  };
+  ui.btnSaveNow.onclick = () => { saveProgress(true); };
+  document.getElementById("accountForm").addEventListener("submit", (e) => e.preventDefault());
+  onAccountChange(renderAccount);
 }
 
 function bindInput() {
@@ -637,6 +768,8 @@ bindUi();
 bindInput();
 showScreen("start");
 tick();
+initAccounts();
+addEventListener("pagehide", () => { saveProgress(true); });
 
 window.__NILE_GAME__ = {
   start: () => startGame(true),
@@ -652,6 +785,10 @@ window.__NILE_GAME__ = {
     vehicle: player.vehicle ? player.vehicle.kind : null,
     speed: player.vehicle ? player.vehicle.speed : 0,
     tea: teaCollected,
+    heading: player.heading,
+    inVehicle: Boolean(player.vehicle),
+    signedIn: getAccountState().signedIn,
+    accountConfigured: getAccountState().configured,
     title: document.title,
     startVisible: !ui.start.classList.contains("hidden"),
     arabic: document.documentElement.lang === "ar",
@@ -671,6 +808,7 @@ window.__NILE_GAME__ = {
     player.x = v.x + 1.7;
     player.z = v.z;
   },
+  saveNow: () => saveProgress(true),
   place: (x, z, heading) => {
     player.vehicle = null;
     player.mesh.visible = true;

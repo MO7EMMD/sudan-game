@@ -1,6 +1,10 @@
 .DS_Store
 Thumbs.db
 node_modules/
+.env
+.env.*
+.dev.vars
+dist/
 *.log
 .vscode/
 .idea/

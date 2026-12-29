@@ -50,6 +50,40 @@ html, body {
 
 .card.wide { width: min(760px, 100%); }
 
+.card {
+  max-height: calc(100vh - 40px);
+  overflow: auto;
+}
+
+.account-form {
+  display: grid;
+  gap: 8px;
+  margin: 8px 0 12px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(120, 80, 30, 0.16);
+}
+
+.account-title {
+  margin: 0;
+  font-weight: 700;
+  color: var(--nile);
+}
+
+.account-form label {
+  display: grid;
+  gap: 4px;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.account-form input {
+  font: inherit;
+  border: 1px solid rgba(120, 80, 30, 0.28);
+  border-radius: 12px;
+  padding: 10px 12px;
+  background: #fffdf8;
+}
+
 .eyebrow {
   margin: 0 0 6px;
   color: var(--nile);
